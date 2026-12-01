@@ -101,6 +101,20 @@ public isolated function init(string host = "localhost", string? user = "sa",
   This includes the `url`, `user`, `password`, `serverName`, `databaseName`, `instanceName` and `portNumber`
   properties. When neither `secureSocket` nor `properties` sets them, `encrypt` is `false` and
   `trustServerCertificate` is `true`.
+
+  The names in `properties` are driver property names, not `mssql:Options` field names. A `properties` entry
+  is ignored only when the `mssql:Options` field for that driver property is given or has a default value;
+  otherwise the entry is applied. The `mssql:Options` fields set the following driver properties:
+
+  | `mssql:Options` field | Driver property |
+  |---|---|
+  | `queryTimeout` | `queryTimeout` |
+  | `socketTimeout` | `socketTimeout` |
+  | `loginTimeout` | `loginTimeout` |
+  | `secureSocket.encrypt` | `encrypt` |
+  | `secureSocket.trustServerCertificate` | `trustServerCertificate` |
+  | `secureSocket.cert` | `trustStore`, `trustStorePassword` |
+  | `secureSocket.key` | `keyStoreAuthentication`, `keyStoreLocation`, `keyStoreSecret` |
 * URL syntax in connection values
 
   The `host`, `instance` and `database` values are inserted into the connection URL. The client creation fails
