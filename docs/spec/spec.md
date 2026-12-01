@@ -83,13 +83,29 @@ public isolated function init(string host = "localhost", string? user = "sa",
   # + queryTimeout - Timeout (in seconds) to be used when executing a query.
   #                  (-1/0 means no query timeout)
   # + loginTimeout - Timeout (in seconds) to be used when connecting to the MSSQL server and authentication (default is 15s).
+  # + properties - Additional driver properties. A property that the client itself sets is ignored
   public type Options record {|
       SecureSocket secureSocket?;
       decimal socketTimeout?;
       decimal queryTimeout?;
       decimal loginTimeout?;
+      map<string|int|boolean> properties?;
   |};
   ``` 
+  The `properties` field passes driver properties that have no field in `mssql:Options`. Each entry is named as
+  the property of the Microsoft JDBC driver data source (for example, `applicationName`), and an unknown name
+  fails the client creation with an `sql:Error`.
+
+  A property that the client sets from an `init` parameter or from another `mssql:Options` field that is given
+  takes priority over the `properties` entry of the same name, compared ignoring case, and that entry is ignored.
+  This includes the `url`, `user`, `password`, `serverName`, `databaseName`, `instanceName` and `portNumber`
+  properties. When neither `secureSocket` nor `properties` sets them, `encrypt` is `false` and
+  `trustServerCertificate` is `true`.
+* URL syntax in connection values
+
+  The `host`, `instance` and `database` values are inserted into the connection URL. The client creation fails
+  with an `sql:ApplicationError` when one of them contains any of the characters `/ ? & ; = ( ) # ,`. Driver
+  properties must be given in the `properties` field of `mssql:Options`.
 * SSL connection:
   ```
   # SSL configurations to be used when connecting to the MSSQL server
