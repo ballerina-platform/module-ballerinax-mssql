@@ -22,12 +22,45 @@ import io.ballerina.runtime.api.values.BMap;
 import io.ballerina.runtime.api.values.BString;
 import io.ballerina.stdlib.mssql.Constants;
 
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.Set;
+
 /**
  * This class includes utility functions.
  *
  * @since 1.2.0
  */
 public class Utils {
+
+    private static final Set<String> CLIENT_OWNED_PROPERTIES = Set.of("url", "user", "password", "servername",
+            "databasename", "instancename", "portnumber");
+
+    /**
+     * Adds the user-given driver properties that the client does not set itself.
+     *
+     * @param userProperties the `properties` map of the options, or null
+     * @param options        the driver properties set from the typed options
+     */
+    public static void addUserProperties(BMap<BString, Object> userProperties, BMap<BString, Object> options) {
+        if (userProperties == null) {
+            return;
+        }
+        for (BString name : userProperties.getKeys()) {
+            if (!CLIENT_OWNED_PROPERTIES.contains(name.getValue().toLowerCase(Locale.ROOT))) {
+                putIfAbsent(options, name, userProperties.get(name));
+            }
+        }
+    }
+
+    public static void putIfAbsent(BMap<BString, Object> options, BString name, Object value) {
+        // Property names resolve to data source setters ignoring the case of the first letter.
+        boolean present = Arrays.stream(options.getKeys())
+                .anyMatch(key -> key.getValue().equalsIgnoreCase(name.getValue()));
+        if (!present) {
+            options.put(name, value);
+        }
+    }
 
     public static BMap populateProperties(BMap options, BMap mssqlOptions) {
 
@@ -78,13 +111,13 @@ public class Utils {
         if (sslConfig != null) {
 
             int encrypt = getBooleanValue(sslConfig.get(Constants.SSLConfig.ENCRYPT));
-            if (encrypt == 1) {
-                options.put(Constants.DatabaseProps.ENCRYPT, true);
+            if (encrypt != -1) {
+                options.put(Constants.DatabaseProps.ENCRYPT, encrypt == 1);
             }
-            
+
             int trustServerCertificate = getBooleanValue(sslConfig.get(Constants.SSLConfig.TRUST_SERVER_CERTIFICATE));
-            if (trustServerCertificate == 0) {
-                options.put(Constants.DatabaseProps.TRUST_SERVER_CERTIFICATE, false);
+            if (trustServerCertificate != -1) {
+                options.put(Constants.DatabaseProps.TRUST_SERVER_CERTIFICATE, trustServerCertificate == 1);
             }
 
             BMap trustCertKeystore = sslConfig.getMapValue(Constants.SSLConfig.CLIENT_CERT);

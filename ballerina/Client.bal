@@ -15,7 +15,6 @@
 // under the License.
 
 import ballerina/jballerina.java;
-import ballerina/log;
 import ballerina/sql;
 import ballerina/crypto;
 
@@ -46,7 +45,7 @@ public isolated client class Client {
             options: options,
             connectionPool: connectionPool
         };
-        _ = warnOnUrlSyntax(clientConfig);
+        check checkUrlSyntax(clientConfig);
         return createClient(self, clientConfig, sql:getGlobalConnectionPool());
     }
 
@@ -147,12 +146,14 @@ type ClientConfiguration record {|
 # + queryTimeout - Query execution timeout in seconds (-1/0 means no timeout)
 # + loginTimeout - Connection and authentication timeout in seconds (default is 15 seconds)
 # + useXADatasource - Enable XA transactions
+# + properties - Additional driver properties. A property that the client itself sets is ignored
 public type Options record {|
     SecureSocket secureSocket?;
     decimal socketTimeout?;
     decimal queryTimeout?;
     decimal loginTimeout?;
     boolean useXADatasource = false;
+    map<string|int|boolean> properties?;
 |};
 
 # SSL configurations to be used when connecting to the MSSQL server.
@@ -170,23 +171,19 @@ public type SecureSocket record {|
 
 const URL_SYNTAX_CHARACTERS = "/?&;=()#,";
 
-isolated function warnOnUrlSyntax(ClientConfiguration clientConfig) returns string[] {
+isolated function checkUrlSyntax(ClientConfiguration clientConfig) returns sql:ApplicationError? {
     map<string?> fields = {host: clientConfig.host, instance: clientConfig.instance, database: clientConfig.database};
-    string[] flagged = [];
     foreach [string, string?] [name, value] in fields.entries() {
         if value is () {
             continue;
         }
         foreach string:Char c in value {
             if URL_SYNTAX_CHARACTERS.includes(c) {
-                log:printWarn("The `" + name + "` value contains URL syntax (`" + c + "`); it is inserted into the "
-                    + "connection URL as given. Such values will be rejected in a future major version.");
-                flagged.push(name);
-                break;
+                return error sql:ApplicationError("The `" + name + "` value contains the URL syntax character `" + c
+                    + "`. Pass driver properties in `options.properties`.");
             }
         }
     }
-    return flagged;
 }
 
 isolated function createClient(Client mssqlclient, ClientConfiguration clientConfig, sql:ConnectionPool globalConnPool) returns sql:Error? = @java:Method{
