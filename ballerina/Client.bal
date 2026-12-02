@@ -45,6 +45,7 @@ public isolated client class Client {
             options: options,
             connectionPool: connectionPool
         };
+        check checkUrlSyntax(clientConfig);
         return createClient(self, clientConfig, sql:getGlobalConnectionPool());
     }
 
@@ -145,12 +146,14 @@ type ClientConfiguration record {|
 # + queryTimeout - Query execution timeout in seconds (-1/0 means no timeout)
 # + loginTimeout - Connection and authentication timeout in seconds (default is 15 seconds)
 # + useXADatasource - Enable XA transactions
+# + properties - Additional driver properties. A property that the client itself sets is ignored
 public type Options record {|
     SecureSocket secureSocket?;
     decimal socketTimeout?;
     decimal queryTimeout?;
     decimal loginTimeout?;
     boolean useXADatasource = false;
+    map<string|int|boolean> properties?;
 |};
 
 # SSL configurations to be used when connecting to the MSSQL server.
@@ -165,6 +168,23 @@ public type SecureSocket record {|
     crypto:TrustStore cert?;
     crypto:KeyStore key?;
 |};
+
+const URL_SYNTAX_CHARACTERS = "/?&;=()#,";
+
+isolated function checkUrlSyntax(ClientConfiguration clientConfig) returns sql:ApplicationError? {
+    map<string?> fields = {host: clientConfig.host, instance: clientConfig.instance, database: clientConfig.database};
+    foreach [string, string?] [name, value] in fields.entries() {
+        if value is () {
+            continue;
+        }
+        foreach string:Char c in value {
+            if URL_SYNTAX_CHARACTERS.includes(c) {
+                return error sql:ApplicationError("The `" + name + "` value contains the URL syntax character `" + c
+                    + "`. Pass driver properties in `options.properties`.");
+            }
+        }
+    }
+}
 
 isolated function createClient(Client mssqlclient, ClientConfiguration clientConfig, sql:ConnectionPool globalConnPool) returns sql:Error? = @java:Method{
     'class: "io.ballerina.stdlib.mssql.nativeimpl.ClientProcessorUtils"

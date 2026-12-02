@@ -48,6 +48,7 @@ public final class Constants {
         public static final BString SOCKET_TIMEOUT_SECONDS = StringUtils.fromString("socketTimeout");
         public static final BString QUERY_TIMEOUT_SECONDS = StringUtils.fromString("queryTimeout");
         public static final BString LOGIN_TIMEOUT_SECONDS = StringUtils.fromString("loginTimeout");
+        public static final BString PROPERTIES = StringUtils.fromString("properties");
     }
 
     /**

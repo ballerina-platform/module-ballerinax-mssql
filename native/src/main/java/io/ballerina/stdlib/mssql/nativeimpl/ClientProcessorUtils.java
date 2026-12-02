@@ -65,24 +65,28 @@ public class ClientProcessorUtils {
         BMap options = clientConfig.getMapValue(Constants.ClientConfiguration.OPTIONS);
         String datasourceName = Constants.MSSQL_DATASOURCE_NAME;
 
-        BMap properties = ValueCreator.createMapValue();
-        properties.put(Constants.DatabaseProps.ENCRYPT, false);
-        properties.put(Constants.DatabaseProps.TRUST_SERVER_CERTIFICATE, true);
+        BMap<BString, Object> properties = ValueCreator.createMapValue();
 
         Properties poolProperties = null;
 
         if (options != null) {
-            properties = Utils.populateProperties(properties, options);
+            Utils.populateProperties(properties, options);
+            // Read before the user properties are added, as only the typed query timeout sets the pool timeout.
             Object queryTimeout = properties.get(Constants.DatabaseProps.QUERY_TIMEOUT);
             if (queryTimeout != null) {
                 poolProperties = new Properties();
                 poolProperties.setProperty(Constants.POOL_CONNECT_TIMEOUT, queryTimeout.toString());
             }
+            Utils.addUserProperties(options, properties);
             if (options.getBooleanValue(Constants.DatabaseProps.USE_XA_DATASOURCE)) {
                 datasourceName = Constants.MSSQL_XA_DATASOURCE_NAME;
             }
         }
        
+        // The defaults apply only to the properties that neither a typed option nor the user properties set.
+        Utils.putIfAbsent(properties, Constants.DatabaseProps.ENCRYPT, false);
+        Utils.putIfAbsent(properties, Constants.DatabaseProps.TRUST_SERVER_CERTIFICATE, true);
+
         BMap connectionPool = clientConfig.getMapValue(Constants.ClientConfiguration.CONNECTION_POOL_OPTIONS);
 
         Map<String, String> metricsTags = new HashMap<>();
