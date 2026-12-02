@@ -24,6 +24,7 @@ import io.ballerina.stdlib.mssql.Constants;
 
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -36,18 +37,29 @@ public class Utils {
     private static final Set<String> CLIENT_OWNED_PROPERTIES = Set.of("url", "user", "password", "servername",
             "databasename", "instancename", "portnumber");
 
+    // A typed option that is given sets its driver property, even when its value leaves the driver default.
+    private static final Map<String, BString> TYPED_OPTION_PROPERTIES = Map.of(
+            "sockettimeout", Constants.Options.SOCKET_TIMEOUT_SECONDS,
+            "querytimeout", Constants.Options.QUERY_TIMEOUT_SECONDS,
+            "logintimeout", Constants.Options.LOGIN_TIMEOUT_SECONDS);
+
     /**
      * Adds the user-given driver properties that the client does not set itself.
      *
-     * @param userProperties the `properties` map of the options, or null
-     * @param options        the driver properties set from the typed options
+     * @param mssqlOptions the options of the client
+     * @param options      the driver properties set from the typed options
      */
-    public static void addUserProperties(BMap<BString, Object> userProperties, BMap<BString, Object> options) {
+    public static void addUserProperties(BMap mssqlOptions, BMap<BString, Object> options) {
+        BMap<BString, Object> userProperties = mssqlOptions.getMapValue(Constants.Options.PROPERTIES);
         if (userProperties == null) {
             return;
         }
         for (BString name : userProperties.getKeys()) {
-            if (!CLIENT_OWNED_PROPERTIES.contains(name.getValue().toLowerCase(Locale.ROOT))) {
+            String lowerCaseName = name.getValue().toLowerCase(Locale.ROOT);
+            BString typedOption = TYPED_OPTION_PROPERTIES.get(lowerCaseName);
+            boolean setByClient = CLIENT_OWNED_PROPERTIES.contains(lowerCaseName)
+                    || (typedOption != null && mssqlOptions.containsKey(typedOption));
+            if (!setByClient) {
                 putIfAbsent(options, name, userProperties.get(name));
             }
         }
