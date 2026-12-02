@@ -37,5 +37,9 @@ public function main() returns error? {
     mssql:Client c11 = check new ("url", options = {...optionsBase});
     mssql:Options options = {queryTimeout: -1, loginTimeout: 3e1, socketTimeout: -0.5};
     mssql:Options queryTimeout = {queryTimeout: -1.5};
-    _ = [c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, options, queryTimeout];
+    mssql:Client c12 = check new ("url", connectionPool = {
+        maxConnectionLifeTime: 29.999999999999999999999999999999999d});
+    mssql:Client c13 = check new ("url", options = {loginTimeout: -1e-6144d,
+        queryTimeout: -1.00000000000000000000000000000000001d});
+    _ = [c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, options, queryTimeout, c12, c13];
 }

@@ -142,7 +142,9 @@ public class CompilerPluginTest {
                 .sorted(Comparator.comparingInt(r -> r.location().lineRange().startLine().line()))
                 .collect(Collectors.toList());
 
-        MSSQLDiagnosticsCode[] expectedCodes = {MSSQLDiagnosticsCode.SQL_101, MSSQLDiagnosticsCode.SQL_102, MSSQLDiagnosticsCode.SQL_102, MSSQLDiagnosticsCode.SQL_103, MSSQLDiagnosticsCode.SQL_103, MSSQLDiagnosticsCode.MSSQL_101, MSSQLDiagnosticsCode.MSSQL_101, MSSQLDiagnosticsCode.MSSQL_102};
+        MSSQLDiagnosticsCode[] expectedCodes = {MSSQLDiagnosticsCode.SQL_101, MSSQLDiagnosticsCode.SQL_102,
+                MSSQLDiagnosticsCode.SQL_102, MSSQLDiagnosticsCode.SQL_103, MSSQLDiagnosticsCode.SQL_103,
+                MSSQLDiagnosticsCode.MSSQL_101, MSSQLDiagnosticsCode.MSSQL_101, MSSQLDiagnosticsCode.MSSQL_102};
         int[] expectedLines = {26, 27, 29, 34, 35, 36, 38, 39};
         Assert.assertEquals(errorDiagnosticsList.size(), expectedCodes.length, errorDiagnosticsList.toString());
         for (int i = 0; i < expectedCodes.length; i++) {
