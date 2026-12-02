@@ -71,12 +71,13 @@ public class ClientProcessorUtils {
 
         if (options != null) {
             Utils.populateProperties(properties, options);
-            Utils.addUserProperties(options.getMapValue(Constants.Options.PROPERTIES), properties);
+            // Read before the user properties are added, as only the typed query timeout sets the pool timeout.
             Object queryTimeout = properties.get(Constants.DatabaseProps.QUERY_TIMEOUT);
             if (queryTimeout != null) {
                 poolProperties = new Properties();
                 poolProperties.setProperty(Constants.POOL_CONNECT_TIMEOUT, queryTimeout.toString());
             }
+            Utils.addUserProperties(options, properties);
             if (options.getBooleanValue(Constants.DatabaseProps.USE_XA_DATASOURCE)) {
                 datasourceName = Constants.MSSQL_XA_DATASOURCE_NAME;
             }

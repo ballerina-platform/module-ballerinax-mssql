@@ -29,6 +29,9 @@ function typedOptionPriorityCases() returns map<[Options, string, string]> {
         "queryTimeout": [{queryTimeout: 30}, "queryTimeout", "invalid"],
         "socketTimeout": [{socketTimeout: 30}, "socketTimeout", "invalid"],
         "loginTimeout": [{loginTimeout: 30}, "loginTimeout", "invalid"],
+        "queryTimeout zero": [{queryTimeout: 0}, "queryTimeout", "invalid"],
+        "socketTimeout zero": [{socketTimeout: 0}, "socketTimeout", "invalid"],
+        "loginTimeout zero": [{loginTimeout: 0}, "loginTimeout", "invalid"],
         "secureSocket.trustServerCertificate": [
             {secureSocket: {encrypt: true, trustServerCertificate: true}},
             "trustServerCertificate",
