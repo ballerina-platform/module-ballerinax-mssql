@@ -31,8 +31,8 @@ import io.ballerina.runtime.api.values.BString;
 import io.ballerina.stdlib.mssql.Constants;
 import io.ballerina.stdlib.sql.exception.DataError;
 import io.ballerina.stdlib.sql.exception.TypeMismatchError;
-import io.ballerina.stdlib.sql.utils.Utils;
 
+import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
@@ -77,32 +77,45 @@ public class ConversionHelperUtils {
         return structData;
     }
 
-    protected static String getPointText(Map<String, Object> pointValue) {
-        double x = ((BDecimal) pointValue.get(Constants.Geometric.X)).decimalValue().doubleValue();
-        double y = ((BDecimal) pointValue.get(Constants.Geometric.Y)).decimalValue().doubleValue();
-        return String.format("%f %f", x, y);
+    protected static String getPointText(Map<String, Object> pointValue) throws DataError {
+        return formatCoordinate(pointValue.get(Constants.Geometric.X)) + " "
+                + formatCoordinate(pointValue.get(Constants.Geometric.Y));
     }
 
-    protected static String getLineStringText(Object[] points, int numPoints) {
-        String[] pointStrings = new String[numPoints];
-
-        // Convert array of points into an array of strings
-        for (int i = 0; i < numPoints; i++) {
-            Map<String, Object> pointValue = getRecordData(points[i]);
-            pointStrings[i] = getPointText(pointValue);
+    private static String formatCoordinate(Object coordinate) throws DataError {
+        double value = ((BDecimal) coordinate).decimalValue().doubleValue();
+        if (Double.isInfinite(value)) {
+            throw new DataError("The geometry coordinate " + coordinate + " is out of the range of a 64-bit float.");
         }
-        // Combine all points into a line string
+        // Locale-independent shortest representation of the double, without an exponent.
+        return BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
+    }
+
+    protected static String getTaggedText(String tag, BArray elements, GeometryTextBuilder builder)
+            throws DataError {
+        if (elements.size() == 0) {
+            return tag + " EMPTY";
+        }
+        return tag + " (" + builder.build(elements.getValues(), elements.size()) + ")";
+    }
+
+    protected static String getLineStringText(Object[] points, int numPoints) throws DataError {
+        String[] pointStrings = new String[numPoints];
+        for (int i = 0; i < numPoints; i++) {
+            pointStrings[i] = getPointText(getRecordData(points[i]));
+        }
         return String.join(", ", pointStrings);
     }
 
-    protected static String getCircularStringText(Object[] elements, int numElements) {
-        String[] pointStrings = new String[numElements];
-        //Convert array of points into an array of strings
-        for (int i = 0; i < numElements; i++) {
-            Map<String, Object> pointValue = getRecordData(elements[i]);
-            pointStrings[i] = getPointText(pointValue);
+    protected static String getCircularStringText(Object[] points, int numPoints) throws DataError {
+        return getLineStringText(points, numPoints);
+    }
+
+    protected static String getMultiPointText(Object[] points, int numPoints) throws DataError {
+        String[] pointStrings = new String[numPoints];
+        for (int i = 0; i < numPoints; i++) {
+            pointStrings[i] = "(" + getPointText(getRecordData(points[i])) + ")";
         }
-        // Combine all points into a line string
         return String.join(", ", pointStrings);
     }
 
@@ -110,29 +123,15 @@ public class ConversionHelperUtils {
         String[] stringElements = new String[numElements];
         for (int i = 0; i < numElements; i++) {
             BObject element = (BObject) elements[i];
-
-            if (element instanceof BString) {
-                stringElements[i] = element.toString();
-                continue;
-            }
-
-            BArray elementArray = (BArray) element.get(io.ballerina.stdlib.sql.Constants.TypedValueFields.VALUE);
-
-            if (element.getClass().getName().contains("$" + Constants.CustomTypeNames.LINESTRING)) {
-                String lineStringText = getLineStringText(elementArray.getValues(), elementArray.size());
-                stringElements[i] = String.format("(%s)", lineStringText);
-                continue;
-            }
-
-            if (element.getClass().getName().contains("$" + Constants.CustomTypeNames.CIRCULARSTRING)) {
-                String circularStringText = getCircularStringText(elementArray.getValues(), elementArray.size());
-                stringElements[i] = String.format("CIRCULARSTRING (%s)", circularStringText);
-                continue;
-            }
-
-            throw new TypeMismatchError("CompoundCurve", Utils.getBTypeName(TypeUtils.getType(element)),
-                    new String[]{Constants.CustomTypeNames.LINESTRING, Constants.CustomTypeNames.CIRCULARSTRING});
-
+            stringElements[i] = switch (getTypeName(element)) {
+                case Constants.CustomTypeNames.LINESTRING ->
+                        getElementText(element, "", ConversionHelperUtils::getLineStringText);
+                case Constants.CustomTypeNames.CIRCULARSTRING ->
+                        getElementText(element, "CIRCULARSTRING", ConversionHelperUtils::getCircularStringText);
+                default -> throw new TypeMismatchError("CompoundCurve", getTypeName(element),
+                        new String[]{Constants.CustomTypeNames.LINESTRING,
+                                Constants.CustomTypeNames.CIRCULARSTRING});
+            };
         }
         return String.join(", ", stringElements);
     }
@@ -141,122 +140,119 @@ public class ConversionHelperUtils {
         String[] stringElements = new String[numElements];
         for (int i = 0; i < numElements; i++) {
             BObject element = (BObject) elements[i];
-
-            if (element instanceof BString) {
-                stringElements[i] = element.toString();
-                continue;
-            }
-
-            BArray elementArray = (BArray) element.get(io.ballerina.stdlib.sql.Constants.TypedValueFields.VALUE);
-
-            if (element.getClass().getName().contains("$" + Constants.CustomTypeNames.LINESTRING)) {
-                String lineStringText = getLineStringText(elementArray.getValues(), elementArray.size());
-                stringElements[i] = String.format("(%s)", lineStringText);
-                continue;
-            }
-
-            if (element.getClass().getName().contains("$" + Constants.CustomTypeNames.CIRCULARSTRING)) {
-                String circularStringText = getCircularStringText(elementArray.getValues(), elementArray.size());
-                stringElements[i] = String.format("CIRCULARSTRING (%s)", circularStringText);
-                continue;
-            }
-
-            if (element.getClass().getName().contains("$" + Constants.CustomTypeNames.COMPOUNDCURVE)) {
-                String circularStringText = getCompoundCurveText(elementArray.getValues(), elementArray.size());
-                stringElements[i] = String.format("COMPOUNDCURVE (%s)", circularStringText);
-                continue;
-            }
-
-            throw new TypeMismatchError("Compound Curve", Utils.getBTypeName(TypeUtils.getType(element)),
-                    new String[]{Constants.CustomTypeNames.LINESTRING, Constants.CustomTypeNames.CIRCULARSTRING,
-                            Constants.CustomTypeNames.COMPOUNDCURVE});
+            stringElements[i] = switch (getTypeName(element)) {
+                case Constants.CustomTypeNames.LINESTRING ->
+                        getElementText(element, "", ConversionHelperUtils::getLineStringText);
+                case Constants.CustomTypeNames.CIRCULARSTRING ->
+                        getElementText(element, "CIRCULARSTRING", ConversionHelperUtils::getCircularStringText);
+                case Constants.CustomTypeNames.COMPOUNDCURVE ->
+                        getElementText(element, "COMPOUNDCURVE", ConversionHelperUtils::getCompoundCurveText);
+                default -> throw new TypeMismatchError("CurvePolygon", getTypeName(element),
+                        new String[]{Constants.CustomTypeNames.LINESTRING, Constants.CustomTypeNames.CIRCULARSTRING,
+                                Constants.CustomTypeNames.COMPOUNDCURVE});
+            };
         }
         return String.join(", ", stringElements);
     }
 
     protected static String getPolygonText(Object[] elements, int numElements) throws DataError {
-        String[] stringElements = new String[numElements];
-        for (int i = 0; i < numElements; i++) {
-            BObject element = (BObject) elements[i];
-
-            if (element instanceof BString) {
-                stringElements[i] = element.toString();
-                continue;
-            }
-
-            if (element.getClass().getName().contains("$" + Constants.CustomTypeNames.LINESTRING)) {
-                BArray elementArray = (BArray) element.get(io.ballerina.stdlib.sql.Constants.TypedValueFields.VALUE);
-                String lineStringText = getLineStringText(elementArray.getValues(), elementArray.size());
-                stringElements[i] = String.format("(%s)", lineStringText);
-                continue;
-            }
-
-            throw new TypeMismatchError("Polygon", Utils.getBTypeName(TypeUtils.getType(element)),
-                    Constants.CustomTypeNames.LINESTRING);
-        }
-        return String.join(", ", stringElements);
-    }
-
-    protected static String getMultiPointText(Object[] elements, int numElements) {
-        String[] stringElements = new String[numElements];
-
-        // Convert array of points into an array of strings
-        for (int i = 0; i < numElements; i++) {
-            Map<String, Object> pointValue = getRecordData(elements[i]);
-            stringElements[i] = String.format("(%s)", getPointText(pointValue));
-        }
-        // Combine all points into a multi-point
-        return String.join(", ", stringElements);
+        return getElementsText(elements, numElements, "Polygon", Constants.CustomTypeNames.LINESTRING,
+                ConversionHelperUtils::getLineStringText);
     }
 
     protected static String getMultiLineStringText(Object[] elements, int numElements) throws DataError {
-        String[] stringElements = new String[numElements];
-
-        // Convert array of lines into an array of strings
-        for (int i = 0; i < numElements; i++) {
-            BObject element = (BObject) elements[i];
-
-            if (element instanceof BString) {
-                stringElements[i] = element.toString();
-                continue;
-            }
-
-            BArray elementArray = (BArray) element.get(io.ballerina.stdlib.sql.Constants.TypedValueFields.VALUE);
-            if (element.getClass().getName().contains("$" + Constants.CustomTypeNames.LINESTRING)) {
-                String lineStringText = getLineStringText(elementArray.getValues(), elementArray.size());
-                stringElements[i] = String.format("(%s)", lineStringText);
-                continue;
-            }
-            throw new TypeMismatchError("Compound Curve", Utils.getBTypeName(TypeUtils.getType(element)),
-                    Constants.CustomTypeNames.LINESTRING);
-        }
-        // Combine all lines into a multi-line
-        return String.join(", ", stringElements);
+        return getElementsText(elements, numElements, "MultiLineString", Constants.CustomTypeNames.LINESTRING,
+                ConversionHelperUtils::getLineStringText);
     }
 
     protected static String getMultiPolygonText(Object[] elements, int numElements) throws DataError {
-        String[] stringElements = new String[numElements];
+        return getElementsText(elements, numElements, "MultiPolygon", Constants.CustomTypeNames.POLYGON,
+                ConversionHelperUtils::getPolygonText);
+    }
 
-        // Convert array of polygons into an array of strings
+    protected static String getGeometryCollectionText(Object[] elements, int numElements) throws DataError {
+        String[] stringElements = new String[numElements];
         for (int i = 0; i < numElements; i++) {
             BObject element = (BObject) elements[i];
-
-            if (element instanceof BString) {
-                stringElements[i] = element.toString();
-                continue;
-            }
-
-            BArray elementArray = (BArray) element.get(io.ballerina.stdlib.sql.Constants.TypedValueFields.VALUE);
-            if (element.getClass().getName().contains("$" + Constants.CustomTypeNames.POLYGON)) {
-                String polygonText = getPolygonText(elementArray.getValues(), elementArray.size());
-                stringElements[i] = String.format("(%s)", polygonText);
-                continue;
-            }
-            throw new TypeMismatchError("MultiPloygon", Utils.getBTypeName(TypeUtils.getType(element)),
-                    Constants.CustomTypeNames.POLYGON);
+            stringElements[i] = switch (getTypeName(element)) {
+                case Constants.CustomTypeNames.POINT -> getPointElementText(element);
+                case Constants.CustomTypeNames.LINESTRING ->
+                        getElementText(element, "LINESTRING", ConversionHelperUtils::getLineStringText);
+                case Constants.CustomTypeNames.CIRCULARSTRING ->
+                        getElementText(element, "CIRCULARSTRING", ConversionHelperUtils::getCircularStringText);
+                case Constants.CustomTypeNames.COMPOUNDCURVE ->
+                        getElementText(element, "COMPOUNDCURVE", ConversionHelperUtils::getCompoundCurveText);
+                case Constants.CustomTypeNames.POLYGON ->
+                        getElementText(element, "POLYGON", ConversionHelperUtils::getPolygonText);
+                case Constants.CustomTypeNames.CURVEPOLYGON ->
+                        getElementText(element, "CURVEPOLYGON", ConversionHelperUtils::getCurvePolygonText);
+                case Constants.CustomTypeNames.MULTIPOINT ->
+                        getElementText(element, "MULTIPOINT", ConversionHelperUtils::getMultiPointText);
+                case Constants.CustomTypeNames.MULTILINESTRING ->
+                        getElementText(element, "MULTILINESTRING", ConversionHelperUtils::getMultiLineStringText);
+                case Constants.CustomTypeNames.MULTIPOLYGON ->
+                        getElementText(element, "MULTIPOLYGON", ConversionHelperUtils::getMultiPolygonText);
+                default -> throw new TypeMismatchError("GeometryCollection", getTypeName(element),
+                        new String[]{"string", Constants.CustomTypeNames.POINT, Constants.CustomTypeNames.LINESTRING,
+                                Constants.CustomTypeNames.CIRCULARSTRING, Constants.CustomTypeNames.COMPOUNDCURVE,
+                                Constants.CustomTypeNames.POLYGON, Constants.CustomTypeNames.CURVEPOLYGON,
+                                Constants.CustomTypeNames.MULTIPOINT, Constants.CustomTypeNames.MULTILINESTRING,
+                                Constants.CustomTypeNames.MULTIPOLYGON});
+            };
         }
-        // Combine all polygons into a multi-polygon
         return String.join(", ", stringElements);
     }
 
+    private static String getElementsText(Object[] elements, int numElements, String geometryName,
+                                          String elementTypeName, GeometryTextBuilder builder) throws DataError {
+        String[] stringElements = new String[numElements];
+        for (int i = 0; i < numElements; i++) {
+            BObject element = (BObject) elements[i];
+            if (!elementTypeName.equals(getTypeName(element))) {
+                throw new TypeMismatchError(geometryName, getTypeName(element), elementTypeName);
+            }
+            stringElements[i] = getElementText(element, "", builder);
+        }
+        return String.join(", ", stringElements);
+    }
+
+    private static String getElementText(BObject element, String tag, GeometryTextBuilder builder)
+            throws DataError {
+        Object value = getElementValue(element);
+        if (value instanceof BString) {
+            return value.toString();
+        }
+        BArray array = (BArray) value;
+        String text = array.size() == 0 ? "EMPTY" : "(" + builder.build(array.getValues(), array.size()) + ")";
+        return tag.isEmpty() ? text : tag + " " + text;
+    }
+
+    private static String getPointElementText(BObject element) throws DataError {
+        Object value = getElementValue(element);
+        if (value instanceof BString) {
+            return value.toString();
+        }
+        return "POINT (" + getPointText(getRecordData(value)) + ")";
+    }
+
+    private static Object getElementValue(BObject element) throws DataError {
+        Object value = element.get(io.ballerina.stdlib.sql.Constants.TypedValueFields.VALUE);
+        if (value == null) {
+            throw new DataError("A geometry element of type " + getTypeName(element)
+                    + " with the value () cannot be bound.");
+        }
+        return value;
+    }
+
+    private static String getTypeName(BObject element) {
+        return TypeUtils.getType(element).getName();
+    }
+
+    /**
+     * Builds the WKT text of the elements of a geometry value.
+     */
+    @FunctionalInterface
+    protected interface GeometryTextBuilder {
+        String build(Object[] elements, int numElements) throws DataError;
+    }
 }

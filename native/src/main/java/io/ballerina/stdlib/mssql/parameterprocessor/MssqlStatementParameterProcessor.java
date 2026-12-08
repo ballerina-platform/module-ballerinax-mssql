@@ -32,9 +32,14 @@ import io.ballerina.stdlib.sql.parameterprocessor.DefaultStatementParameterProce
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.sql.Connection;
+import java.sql.JDBCType;
+import java.sql.ParameterMetaData;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.util.Collections;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 /**
  * This class overrides DefaultStatementParameterProcessor to implement methods required to convert ballerina types
@@ -61,6 +66,10 @@ public class MssqlStatementParameterProcessor extends DefaultStatementParameterP
     // the type definition to a single stable string for all rows. Values with a larger natural
     // scale keep it (no truncation); values below the minimum are zero-padded (lossless).
     private static final int MSSQL_BATCH_DECIMAL_SCALE = 10;
+    private static final int MSSQL_MAX_DECIMAL_PRECISION = 38;
+
+    private static final Map<PreparedStatement, int[]> PARAMETER_TYPES =
+            Collections.synchronizedMap(new WeakHashMap<>());
 
     private void setMssqlDecimalParam(PreparedStatement preparedStatement, int index, Object value, int jdbcType)
             throws SQLException, DataError {
@@ -70,16 +79,20 @@ public class MssqlStatementParameterProcessor extends DefaultStatementParameterP
             preparedStatement.setObject(index, null, jdbcType, MSSQL_BATCH_DECIMAL_SCALE);
         } else if (value instanceof BDecimal) {
             BigDecimal bd = ((BDecimal) value).decimalValue();
-            int scale = Math.max(bd.scale(), MSSQL_BATCH_DECIMAL_SCALE);
+            // The minimum scale shrinks for values with many integer digits, so that the precision stays within 38.
+            int integerDigits = Math.max(bd.precision() - bd.scale(), 0);
+            int minimumScale = Math.min(MSSQL_BATCH_DECIMAL_SCALE, MSSQL_MAX_DECIMAL_PRECISION - integerDigits);
+            int scale = Math.max(Math.max(bd.scale(), minimumScale), 0);
             preparedStatement.setObject(index, bd.setScale(scale), jdbcType, scale);
         } else if (value instanceof Long || value instanceof Integer) {
             preparedStatement.setBigDecimal(index, BigDecimal.valueOf(((Number) value).longValue()));
-        } else if (value instanceof Double) {
-            preparedStatement.setBigDecimal(index, new BigDecimal(((Number) value).doubleValue(),
-                    MathContext.DECIMAL64));
-        } else if (value instanceof Float) {
-            preparedStatement.setBigDecimal(index, new BigDecimal(((Number) value).doubleValue(),
-                    MathContext.DECIMAL32));
+        } else if (value instanceof Double || value instanceof Float) {
+            double doubleValue = ((Number) value).doubleValue();
+            if (Double.isNaN(doubleValue) || Double.isInfinite(doubleValue)) {
+                throw new DataError("A NaN or infinite float cannot be passed for SQL type "
+                        + JDBCType.valueOf(jdbcType).getName() + ".");
+            }
+            preparedStatement.setBigDecimal(index, new BigDecimal(doubleValue, MathContext.DECIMAL64));
         } else {
             throw new UnsupportedTypeError("DECIMAL", index);
         }
@@ -102,15 +115,42 @@ public class MssqlStatementParameterProcessor extends DefaultStatementParameterP
                                 int index, Object object, boolean returnType)
             throws DataError, SQLException {
         if (object == null) {
-            // Types.NULL (=0) is unknown to the MSSQL JDBC driver, which omits
-            // the parameter from preparedTypeDefinitions, breaking the sp_execute cache key
-            // and forcing sp_prepexec (re-prepare) on every batch row. Types.VARCHAR gives
-            // the driver a known type so it can build a stable cache key for sp_execute reuse.
-            // SQL Server inserts NULL into any nullable column regardless of this type hint.
-            preparedStatement.setNull(index, Types.VARCHAR);
-            return Types.VARCHAR;
+            // The INOUT registration type of () stays VARCHAR.
+            int sqlType = returnType ? Types.VARCHAR : getNullParameterType(preparedStatement, index);
+            try {
+                preparedStatement.setNull(index, sqlType);
+            } catch (SQLException e) {
+                sqlType = Types.VARCHAR;
+                preparedStatement.setNull(index, sqlType);
+            }
+            return sqlType;
         }
         return super.setSQLValueParam(connection, preparedStatement, index, object, returnType);
+    }
+
+    private static int getNullParameterType(PreparedStatement preparedStatement, int index) {
+        // A NULL typed VARCHAR is rejected by binary, varbinary and image columns, so the type of the target is
+        // used. Types.NULL is not used: the driver leaves it out of the batch cache key. The metadata costs a
+        // server round trip unless the driver's statement pooling is on, so it is looked up once per statement.
+        int[] parameterTypes = PARAMETER_TYPES.get(preparedStatement);
+        if (parameterTypes == null) {
+            parameterTypes = getParameterTypes(preparedStatement);
+            PARAMETER_TYPES.put(preparedStatement, parameterTypes);
+        }
+        return index <= parameterTypes.length ? parameterTypes[index - 1] : Types.VARCHAR;
+    }
+
+    private static int[] getParameterTypes(PreparedStatement preparedStatement) {
+        try {
+            ParameterMetaData metaData = preparedStatement.getParameterMetaData();
+            int[] parameterTypes = new int[metaData.getParameterCount()];
+            for (int i = 0; i < parameterTypes.length; i++) {
+                parameterTypes[i] = metaData.getParameterType(i + 1);
+            }
+            return parameterTypes;
+        } catch (SQLException e) {
+            return new int[0];
+        }
     }
 
     @Override
