@@ -429,3 +429,29 @@ function testMsSqlOptionsWithHeartbeat() {
         expectedProperties["heartbeat.action.query"],
         msg = "Heartbeat action query does not match.");
 }
+
+@test:Config {groups: ["mssql-options"]}
+function testExtraOptionsDoNotReplaceTypedProperties() {
+    MsSqlListenerConfiguration config = {
+        database: {
+            username: "testUser",
+            password: "testPassword",
+            databaseNames: "test",
+            includedSchemas: "dbo"
+        },
+        options: {
+            "connector.class": "x.Y",
+            "database.encrypt": "true",
+            "schema.include.list": "other",
+            "custom.option": "custom"
+        }
+    };
+
+    map<string> actualProperties = {};
+    populateDebeziumProperties(config, actualProperties);
+
+    test:assertEquals(actualProperties["connector.class"], "io.debezium.connector.sqlserver.SqlServerConnector");
+    test:assertEquals(actualProperties["database.encrypt"], "false");
+    test:assertEquals(actualProperties["schema.include.list"], "dbo");
+    test:assertEquals(actualProperties["custom.option"], "custom");
+}

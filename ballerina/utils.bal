@@ -133,8 +133,14 @@ isolated function populateOptions(MssqlOptions options, map<string> configMap) {
         cdc:populateRelationalHeartbeatConfiguration(heartbeatConfig, configMap);
     }
 
-    // Populate additional DB-specific options not present in base Options
-    cdc:populateAdditionalConfigurations(options, configMap, typeof options);
+    // Extra options never replace a property already set from a typed field.
+    map<string> additionalConfigs = {};
+    cdc:populateAdditionalConfigurations(options, additionalConfigs, typeof options);
+    foreach [string, string] [key, value] in additionalConfigs.entries() {
+        if !configMap.hasKey(key) {
+            configMap[key] = value;
+        }
+    }
 }
 
 // Populates MSSQL-specific data type configuration
