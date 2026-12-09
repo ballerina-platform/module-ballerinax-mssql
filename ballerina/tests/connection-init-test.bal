@@ -175,3 +175,33 @@ function testWithClosedClient1() returns error? {
         test:assertFail("Error expected");
     }
 }
+
+@test:Config {
+    groups: ["connection", "connection-init"]
+}
+function testWithNegativeTimeouts() returns error? {
+    decimal negative = -5;
+    Options[] invalidOptions = [
+        {socketTimeout: negative},
+        {queryTimeout: negative},
+        {loginTimeout: negative}
+    ];
+    foreach Options options in invalidOptions {
+        Client|sql:Error dbClient = new (host = host, user = user, password = password, port = port, options = options);
+        if dbClient is sql:Client {
+            check dbClient.close();
+        }
+        test:assertTrue(dbClient is sql:ApplicationError,
+            string `A negative timeout should be rejected: ${options.toString()}`);
+    }
+}
+
+@test:Config {
+    groups: ["connection", "connection-init"]
+}
+function testWithQueryTimeoutMinusOne() returns error? {
+    decimal minusOne = -1;
+    Client dbClient = check new (host = host, user = user, password = password, port = port,
+                                options = {queryTimeout: minusOne});
+    check dbClient.close();
+}

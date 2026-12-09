@@ -35,6 +35,7 @@ public isolated client class Client {
     # + return - `sql:Error` if the client creation fails
     public isolated function init(string host = "localhost", string? user = "sa", string? password = (), string? database = (),
         int port = 1433, string instance = "", Options? options = (), sql:ConnectionPool? connectionPool = ()) returns sql:Error? {
+        check validateTimeouts(options);
         ClientConfiguration clientConfig = {
             host: host,
             instance: instance,
@@ -165,6 +166,24 @@ public type SecureSocket record {|
     crypto:TrustStore cert?;
     crypto:KeyStore key?;
 |};
+
+isolated function validateTimeouts(Options? options) returns sql:ApplicationError? {
+    if options is () {
+        return;
+    }
+    decimal? socketTimeout = options.socketTimeout;
+    if socketTimeout is decimal && socketTimeout < 0d {
+        return error sql:ApplicationError(string `Invalid socketTimeout ${socketTimeout}: the value must not be negative.`);
+    }
+    decimal? loginTimeout = options.loginTimeout;
+    if loginTimeout is decimal && loginTimeout < 0d {
+        return error sql:ApplicationError(string `Invalid loginTimeout ${loginTimeout}: the value must not be negative.`);
+    }
+    decimal? queryTimeout = options.queryTimeout;
+    if queryTimeout is decimal && queryTimeout < -1d {
+        return error sql:ApplicationError(string `Invalid queryTimeout ${queryTimeout}: the value must be -1 or greater.`);
+    }
+}
 
 isolated function createClient(Client mssqlclient, ClientConfiguration clientConfig, sql:ConnectionPool globalConnPool) returns sql:Error? = @java:Method{
     'class: "io.ballerina.stdlib.mssql.nativeimpl.ClientProcessorUtils"
