@@ -100,6 +100,18 @@ function testDecimalValueWithManyIntegerDigits() returns error? {
 @test:Config {
     groups: ["type-binding"]
 }
+function testDecimalValueAboveMaximumPrecision() returns error? {
+    sql:Value[] values = [new sql:DecimalValue(1e38d), new sql:NumericValue(1e38d)];
+    foreach sql:Value value in values {
+        sql:ExecutionResult|error result = executeQueryMssqlClient(
+                `INSERT INTO TypeBinding (row_id, decimal_type) VALUES (4, ${value})`, typeBindingDb);
+        test:assertTrue(result is sql:DataError, "Expected sql:DataError, found: " + describe(result));
+    }
+}
+
+@test:Config {
+    groups: ["type-binding"]
+}
 function testDecimalValueFromFloat() returns error? {
     sql:NumericValue numericValue = new (0.1234567890123456);
     _ = check executeQueryMssqlClient(`INSERT INTO TypeBinding (row_id, decimal_float_type)
@@ -248,11 +260,13 @@ function getXactAbortClient() returns Client|error {
     Client adminClient = check getMssqlClient();
     int userOptions = check adminClient->queryRow(
             `SELECT CAST(value AS int) FROM sys.configurations WHERE name = 'user options'`);
-    check setUserOptions(adminClient, userOptions | 16384);
-    Client|error dbClient = new (host, user, password, typeBindingDb, 1433,
+    error? enabled = setUserOptions(adminClient, userOptions | 16384);
+    Client|error dbClient = enabled is error ? enabled : new (host, user, password, typeBindingDb, 1433,
         connectionPool = {maxOpenConnections: 1, minIdleConnections: 1});
-    check setUserOptions(adminClient, userOptions);
+    // The instance default is restored even when enabling it reported an error.
+    error? restored = setUserOptions(adminClient, userOptions);
     check adminClient.close();
+    check restored;
     int xactAbort = check (check dbClient)->queryRow(`SELECT @@OPTIONS & 16384`);
     test:assertNotEquals(xactAbort, 0, "XACT_ABORT is not on for the session");
     return dbClient;
@@ -378,6 +392,30 @@ function testGeometryEmptyArray() returns error? {
         GeometryRow row = check bindGeometry(rowId, value);
         test:assertEquals(row.wkt, expected);
     }
+}
+
+@test:Config {
+    groups: ["type-binding"]
+}
+function testGeometryEmptyCompoundCurveMember() returns error? {
+    sql:Value[] values = [
+        new CompoundCurveValue([new CircularStringValue([])]),
+        new CompoundCurveValue([new LineStringValue([])])
+    ];
+    foreach sql:Value value in values {
+        GeometryRow|error result = bindGeometry(42, value);
+        test:assertTrue(result is sql:DataError, "Expected sql:DataError, found: " + describe(result));
+    }
+}
+
+@test:Config {
+    groups: ["type-binding"]
+}
+function testGeometryNestedSridRange() returns error? {
+    GeometryRow|error result = bindGeometry(43, new GeometryCollectionValue([new PointValue("POINT (1 2)", -1)]));
+    test:assertTrue(result is sql:DataError, "Expected sql:DataError, found: " + describe(result));
+    result = bindGeometry(43, new MultiLineStringValue([new LineStringValue([{x: 0, y: 0}, {x: 1, y: 1}], 1000000)]));
+    test:assertTrue(result is sql:DataError, "Expected sql:DataError, found: " + describe(result));
 }
 
 @test:Config {

@@ -41,7 +41,7 @@ returns record {}|error? {
 function executeQueryMssqlClient(sql:ParameterizedQuery sqlQuery, string? database = (), int port = 1433)
 returns sql:ExecutionResult|error {
     Client dbClient = check getMssqlClient(database, port);
-    sql:ExecutionResult result = check dbClient->execute(sqlQuery);
+    sql:ExecutionResult|error result = dbClient->execute(sqlQuery);
     check dbClient.close();
     return result;
 }

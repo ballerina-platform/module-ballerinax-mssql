@@ -110,7 +110,7 @@ public class ConverterUtils {
         return Geometry.STGeomFromText(wkt, sridInt);
     }
 
-    private static int toSrid(Object srid) throws DataError {
+    static int toSrid(Object srid) throws DataError {
         if (srid == null) {
             return 0;
         }

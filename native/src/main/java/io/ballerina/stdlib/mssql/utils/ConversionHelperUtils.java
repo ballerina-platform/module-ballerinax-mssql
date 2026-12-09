@@ -125,9 +125,10 @@ public class ConversionHelperUtils {
             BObject element = (BObject) elements[i];
             stringElements[i] = switch (getTypeName(element)) {
                 case Constants.CustomTypeNames.LINESTRING ->
-                        getElementText(element, "", ConversionHelperUtils::getLineStringText);
+                        getCompoundCurveMemberText(element, "", ConversionHelperUtils::getLineStringText);
                 case Constants.CustomTypeNames.CIRCULARSTRING ->
-                        getElementText(element, "CIRCULARSTRING", ConversionHelperUtils::getCircularStringText);
+                        getCompoundCurveMemberText(element, "CIRCULARSTRING",
+                                ConversionHelperUtils::getCircularStringText);
                 default -> throw new TypeMismatchError("CompoundCurve", getTypeName(element),
                         new String[]{Constants.CustomTypeNames.LINESTRING,
                                 Constants.CustomTypeNames.CIRCULARSTRING});
@@ -216,6 +217,15 @@ public class ConversionHelperUtils {
         return String.join(", ", stringElements);
     }
 
+    private static String getCompoundCurveMemberText(BObject element, String tag, GeometryTextBuilder builder)
+            throws DataError {
+        // The WKT of a compound curve has no form for an empty member.
+        if (getElementValue(element) instanceof BArray array && array.size() == 0) {
+            throw new DataError("A CompoundCurve cannot contain an empty " + getTypeName(element) + ".");
+        }
+        return getElementText(element, tag, builder);
+    }
+
     private static String getElementText(BObject element, String tag, GeometryTextBuilder builder)
             throws DataError {
         Object value = getElementValue(element);
@@ -241,6 +251,8 @@ public class ConversionHelperUtils {
             throw new DataError("A geometry element of type " + getTypeName(element)
                     + " with the value () cannot be bound.");
         }
+        // The SRID of the outer value applies to the assembled geometry; an element's own SRID is only checked.
+        ConverterUtils.toSrid(element.get(Constants.TypedValueFields.SRID));
         return value;
     }
 
