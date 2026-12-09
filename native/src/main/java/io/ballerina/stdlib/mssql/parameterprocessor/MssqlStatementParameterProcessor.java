@@ -116,7 +116,7 @@ public class MssqlStatementParameterProcessor extends DefaultStatementParameterP
             throws DataError, SQLException {
         if (object == null) {
             // The INOUT registration type of () stays VARCHAR.
-            int sqlType = returnType ? Types.VARCHAR : getNullParameterType(preparedStatement, index);
+            int sqlType = returnType ? Types.VARCHAR : getNullParameterType(connection, preparedStatement, index);
             try {
                 preparedStatement.setNull(index, sqlType);
             } catch (SQLException e) {
@@ -128,10 +128,16 @@ public class MssqlStatementParameterProcessor extends DefaultStatementParameterP
         return super.setSQLValueParam(connection, preparedStatement, index, object, returnType);
     }
 
-    private static int getNullParameterType(PreparedStatement preparedStatement, int index) {
+    private static int getNullParameterType(Connection connection, PreparedStatement preparedStatement, int index)
+            throws SQLException {
         // A NULL typed VARCHAR is rejected by binary, varbinary and image columns, so the type of the target is
         // used. Types.NULL is not used: the driver leaves it out of the batch cache key. The metadata costs a
         // server round trip unless the driver's statement pooling is on, so it is looked up once per statement.
+        // It is not looked up in a transaction: under SET XACT_ABORT ON, the server rolls the transaction back
+        // when it cannot describe the statement.
+        if (!connection.getAutoCommit()) {
+            return Types.VARCHAR;
+        }
         int[] parameterTypes = PARAMETER_TYPES.get(preparedStatement);
         if (parameterTypes == null) {
             parameterTypes = getParameterTypes(preparedStatement);

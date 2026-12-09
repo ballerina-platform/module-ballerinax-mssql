@@ -211,6 +211,59 @@ function testNilIntoBinaryColumnsInBatch() returns error? {
     test:assertEquals(stored, values);
 }
 
+@test:Config {
+    groups: ["type-binding"]
+}
+function testNilInTransaction() returns error? {
+    Client dbClient = check getXactAbortClient();
+    transaction {
+        _ = check dbClient->execute(`INSERT INTO TypeBinding (row_id, float_type) VALUES (50, ${()})`);
+        _ = check dbClient->execute(`INSERT INTO TypeBinding (row_id, float_type) VALUES (51, ${1.5})`);
+        check commit;
+    }
+    int count = check dbClient->queryRow(`SELECT COUNT(*) FROM TypeBinding WHERE row_id IN (50, 51)`);
+    check dbClient.close();
+    test:assertEquals(count, 2);
+}
+
+@test:Config {
+    groups: ["type-binding"]
+}
+function testNilWithoutParameterMetadataInTransaction() returns error? {
+    Client dbClient = check getXactAbortClient();
+    transaction {
+        _ = check dbClient->execute(`INSERT INTO TypeBinding (row_id) VALUES (52)`);
+        string? value = check dbClient->queryRow(`SELECT ${()} AS value`);
+        test:assertEquals(value, ());
+        check commit;
+    }
+    int count = check dbClient->queryRow(`SELECT COUNT(*) FROM TypeBinding WHERE row_id = 52`);
+    check dbClient.close();
+    test:assertEquals(count, 1);
+}
+
+function getXactAbortClient() returns Client|error {
+    // A SET statement only lasts for the driver's sp_prepexec call, so XACT_ABORT is set at login through the
+    // server's user options, for the one connection of a pool of its own.
+    Client adminClient = check getMssqlClient();
+    int userOptions = check adminClient->queryRow(
+            `SELECT CAST(value AS int) FROM sys.configurations WHERE name = 'user options'`);
+    check setUserOptions(adminClient, userOptions | 16384);
+    Client|error dbClient = new (host, user, password, typeBindingDb, 1433,
+        connectionPool = {maxOpenConnections: 1, minIdleConnections: 1});
+    check setUserOptions(adminClient, userOptions);
+    check adminClient.close();
+    int xactAbort = check (check dbClient)->queryRow(`SELECT @@OPTIONS & 16384`);
+    test:assertNotEquals(xactAbort, 0, "XACT_ABORT is not on for the session");
+    return dbClient;
+}
+
+function setUserOptions(Client adminClient, int userOptions) returns error? {
+    sql:ProcedureCallResult result = check adminClient->call(
+            `EXEC sp_configure 'user options', ${userOptions}; RECONFIGURE`);
+    check result.close();
+}
+
 type ByteArrayRow record {|
     byte[]? varbinary_type;
 |};
