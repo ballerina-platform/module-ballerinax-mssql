@@ -179,7 +179,7 @@ function testWithClosedClient1() returns error? {
 @test:Config {
     groups: ["connection", "connection-init"]
 }
-function testWithNegativeTimeouts() {
+function testWithNegativeTimeouts() returns error? {
     decimal negative = -5;
     Options[] invalidOptions = [
         {socketTimeout: negative},
@@ -189,7 +189,7 @@ function testWithNegativeTimeouts() {
     foreach Options options in invalidOptions {
         Client|sql:Error dbClient = new (host = host, user = user, password = password, port = port, options = options);
         if dbClient is sql:Client {
-            checkpanic dbClient.close();
+            check dbClient.close();
         }
         test:assertTrue(dbClient is sql:ApplicationError,
             string `A negative timeout should be rejected: ${options.toString()}`);
