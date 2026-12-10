@@ -80,7 +80,7 @@ public class MssqlStatementParameterProcessor extends DefaultStatementParameterP
         } else if (value instanceof BDecimal) {
             BigDecimal bd = ((BDecimal) value).decimalValue();
             // The minimum scale shrinks for values with many integer digits, so that the precision stays within 38.
-            int integerDigits = Math.max(bd.precision() - bd.scale(), 0);
+            int integerDigits = bd.signum() == 0 ? 0 : Math.max(bd.precision() - bd.scale(), 0);
             if (integerDigits > MSSQL_MAX_DECIMAL_PRECISION) {
                 throw new DataError("A decimal with more than " + MSSQL_MAX_DECIMAL_PRECISION + " integer digits "
                         + "cannot be passed for SQL type " + JDBCType.valueOf(jdbcType).getName() + ".");

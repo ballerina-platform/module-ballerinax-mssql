@@ -100,6 +100,22 @@ function testDecimalValueWithManyIntegerDigits() returns error? {
 @test:Config {
     groups: ["type-binding"]
 }
+function testZeroDecimalValueWithLargeExponent() returns error? {
+    decimal zero = check decimal:fromString("0e100");
+    sql:DecimalValue decimalValue = new (zero);
+    sql:NumericValue numericValue = new (zero);
+    _ = check executeQueryMssqlClient(`INSERT INTO TypeBinding (row_id, decimal_type, numeric_type)
+            VALUES (8, ${decimalValue}, ${numericValue})`, typeBindingDb);
+
+    Client dbClient = check getMssqlClient(typeBindingDb);
+    DecimalRow row = check dbClient->queryRow(`SELECT decimal_type, numeric_type FROM TypeBinding WHERE row_id = 8`);
+    check dbClient.close();
+    test:assertEquals(row, {decimal_type: 0d, numeric_type: 0d});
+}
+
+@test:Config {
+    groups: ["type-binding"]
+}
 function testDecimalValueAboveMaximumPrecision() returns error? {
     sql:Value[] values = [new sql:DecimalValue(1e38d), new sql:NumericValue(1e38d)];
     foreach sql:Value value in values {
