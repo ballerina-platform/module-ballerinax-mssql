@@ -217,7 +217,7 @@ Other errors are specified in the core specification and in [§4](#4-connection-
     2. is `socketTimeout`, `queryTimeout` or `loginTimeout` and the field of that name is present, also when the field sets no driver property (rule 2); or
     3. is `url`, `user`, `password`, `serverName`, `databaseName`, `instanceName` or `portNumber`.
 
-   When the names of two entries are equal ignoring case, only the first entry in the iteration order of `properties` is set; the other is ignored. An entry whose name is not a property of the data source class, or whose value the driver rejects, makes the initializer return an `sql:ApplicationError` (core [§4.7](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#47-pool-creation), step 7). A `queryTimeout` entry does not configure the pool.
+   When the names of two entries of `properties` are equal ignoring case, the initializer returns an `sql:ApplicationError` before the pool is created, also when the entries would be ignored. An entry whose name is not a property of the data source class, or whose value the driver rejects, makes the initializer return an `sql:ApplicationError` (core [§4.7](https://github.com/ballerina-platform/module-ballerina-sql/blob/master/docs/spec/spec.md#47-pool-creation), step 7). A `queryTimeout` entry does not configure the pool.
 
 > **Note:** A `loginTimeout` or `socketTimeout` literal less than `0`, and a `queryTimeout` literal less than `-1`, are rejected at compile time ([§4.5](#45-compile-time-validation)); every other value that is not greater than `0`, including a negative value that is not a literal and a `queryTimeout` of `-1`, is handled by rule 2.
 
@@ -255,6 +255,7 @@ The function compiles: `0` is accepted for `socketTimeout`, `-1` for `queryTimeo
 | Condition | Error |
 |---|---|
 | A socket read times out, or a statement exceeds the query timeout | `sql:DatabaseError`, returned by the operation |
+| Two `properties` entries have names that are equal ignoring case ([§4.3](#43-driver-properties), rule 6) | `sql:ApplicationError`, returned by the initializer |
 | A `properties` entry is not a property of the data source class, or the driver rejects its value ([§4.3](#43-driver-properties), rule 6) | `sql:ApplicationError`, returned by the initializer |
 
 ### 4.7. Interactions

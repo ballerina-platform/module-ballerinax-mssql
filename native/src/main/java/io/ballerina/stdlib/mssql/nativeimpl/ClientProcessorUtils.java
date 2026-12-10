@@ -19,6 +19,7 @@
 package io.ballerina.stdlib.mssql.nativeimpl;
 
 import io.ballerina.runtime.api.creators.ValueCreator;
+import io.ballerina.runtime.api.values.BError;
 import io.ballerina.runtime.api.values.BMap;
 import io.ballerina.runtime.api.values.BObject;
 import io.ballerina.runtime.api.values.BString;
@@ -70,6 +71,10 @@ public class ClientProcessorUtils {
         Properties poolProperties = null;
 
         if (options != null) {
+            BError propertyNamesError = Utils.checkPropertyNames(options);
+            if (propertyNamesError != null) {
+                return propertyNamesError;
+            }
             Utils.populateProperties(properties, options);
             // Read before the user properties are added, as only the typed query timeout sets the pool timeout.
             Object queryTimeout = properties.get(Constants.DatabaseProps.QUERY_TIMEOUT);
