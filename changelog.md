@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Upgrade CDC dependencies to the Debezium 3.5.1-compatible release line.
 
+### Fixed
+- [Fix binding of decimal, money and geometry values](https://github.com/ballerina-platform/ballerina-library/issues/10057) and [of `()` into float, date and binary columns outside a transaction](https://github.com/ballerina-platform/ballerina-library/issues/6562)
+
 ## [1.18.0] - 2026-04-01
 
 ### Added

@@ -23,9 +23,7 @@ import io.ballerina.runtime.api.types.TypeTags;
 import io.ballerina.runtime.api.utils.TypeUtils;
 import io.ballerina.runtime.api.values.BArray;
 import io.ballerina.runtime.api.values.BDecimal;
-import io.ballerina.runtime.api.values.BObject;
 import io.ballerina.runtime.api.values.BString;
-import io.ballerina.stdlib.mssql.Constants;
 import io.ballerina.stdlib.sql.exception.DataError;
 import io.ballerina.stdlib.sql.exception.TypeMismatchError;
 
@@ -38,309 +36,104 @@ import java.util.Map;
  * @since 0.1.0
  */
 public class ConverterUtils {
+
+    private static final long MAX_SRID = 999999;
+
     public static Geometry convertPoint(Object value, Object srid) throws DataError, SQLException {
+        int sridInt = toSrid(srid);
         String wkt;
         if (value instanceof BString) {
             wkt = value.toString();
         } else if (TypeUtils.getType(value).getTag() == TypeTags.RECORD_TYPE_TAG) {
             Map<String, Object> pointValue = ConversionHelperUtils.getRecordData(value);
-            String pointText = ConversionHelperUtils.getPointText(pointValue);
-            wkt = String.format("POINT (%s)", pointText);
+            wkt = "POINT (" + ConversionHelperUtils.getPointText(pointValue) + ")";
         } else {
-            throw new TypeMismatchError("Point", value.getClass().getSimpleName(),
-                    "record{}");
+            throw new TypeMismatchError("Point", value.getClass().getSimpleName(), "record{}");
         }
-
-        int sridInt = 0;
-        if (srid != null) {
-            sridInt = ((Long) srid).intValue();
-        }
-
         return Geometry.STGeomFromText(wkt, sridInt);
     }
 
     public static Geometry convertLineString(Object value, Object srid) throws DataError, SQLException {
-        String wkt;
-        if (value instanceof BString) {
-            wkt = value.toString();
-        } else if (value instanceof BArray) {
-            String lineStringText = ConversionHelperUtils.getLineStringText(((BArray) value).getValues(),
-                    ((BArray) value).size());
-            wkt = String.format("LINESTRING (%s)", lineStringText);
-        } else {
-            throw new TypeMismatchError("LineString", value.getClass().getSimpleName(),
-                    "Array");
-        }
-
-        int sridInt = 0;
-        if (srid != null) {
-            sridInt = ((Long) srid).intValue();
-        }
-
-        return Geometry.STGeomFromText(wkt, sridInt);
+        return convertGeometry(value, srid, "LINESTRING", "LineString", ConversionHelperUtils::getLineStringText);
     }
 
     public static Geometry convertCircularString(Object value, Object srid) throws DataError, SQLException {
-        String wkt;
-        if (value instanceof BString) {
-            wkt = value.toString();
-        } else if (value instanceof BArray) {
-            String circularStringText = ConversionHelperUtils.getCircularStringText(((BArray) value).getValues(),
-                    ((BArray) value).size());
-            wkt = String.format("CIRCULARSTRING (%s)", circularStringText);
-        } else {
-            throw new TypeMismatchError("Circular String", value.getClass().getSimpleName(),
-                    "Array");
-        }
-
-        int sridInt = 0;
-        if (srid != null) {
-            sridInt = ((Long) srid).intValue();
-        }
-
-        return Geometry.STGeomFromText(wkt, sridInt);
+        return convertGeometry(value, srid, "CIRCULARSTRING", "CircularString",
+                ConversionHelperUtils::getCircularStringText);
     }
 
     public static Geometry convertCompoundCurve(Object value, Object srid) throws DataError, SQLException {
-        String wkt;
-        if (value instanceof BString) {
-            wkt = value.toString();
-        } else if (value instanceof BArray) {
-            String compoundCurveText = ConversionHelperUtils.getCompoundCurveText(((BArray) value).getValues(),
-                    ((BArray) value).size());
-            wkt = String.format("COMPOUNDCURVE (%s)", compoundCurveText);
-        } else {
-            throw new TypeMismatchError("Compound Curve", value.getClass().getSimpleName(),
-                    "Array");
-        }
-
-        int sridInt = 0;
-        if (srid != null) {
-            sridInt = ((Long) srid).intValue();
-        }
-
-        return Geometry.STGeomFromText(wkt, sridInt);
+        return convertGeometry(value, srid, "COMPOUNDCURVE", "CompoundCurve",
+                ConversionHelperUtils::getCompoundCurveText);
     }
 
     public static Geometry convertPolygon(Object value, Object srid) throws DataError, SQLException {
-        String wkt;
-        if (value instanceof BString) {
-            wkt = value.toString();
-        } else if (value instanceof BArray) {
-            String polygonText = ConversionHelperUtils.getPolygonText(((BArray) value).getValues(),
-                    ((BArray) value).size());
-            wkt = String.format("POLYGON (%s)", polygonText);
-        } else {
-            throw new TypeMismatchError("Polygon", value.getClass().getSimpleName(),
-                    "Array");
-        }
-
-        int sridInt = 0;
-        if (srid != null) {
-            sridInt = ((Long) srid).intValue();
-        }
-
-        return Geometry.STGeomFromText(wkt, sridInt);
+        return convertGeometry(value, srid, "POLYGON", "Polygon", ConversionHelperUtils::getPolygonText);
     }
 
     public static Geometry convertCurvePolygon(Object value, Object srid) throws DataError, SQLException {
-        String wkt;
-        if (value instanceof BString) {
-            wkt = value.toString();
-        } else if (value instanceof BArray) {
-            String curvePolygonText = ConversionHelperUtils.getCurvePolygonText(((BArray) value).getValues(),
-                    ((BArray) value).size());
-            wkt = String.format("CURVEPOLYGON (%s)", curvePolygonText);
-        } else {
-            throw new TypeMismatchError("CurvePolygon", value.getClass().getSimpleName(),
-                    "Array");
-        }
-
-        int sridInt = 0;
-        if (srid != null) {
-            sridInt = ((Long) srid).intValue();
-        }
-
-        return Geometry.STGeomFromText(wkt, sridInt);
+        return convertGeometry(value, srid, "CURVEPOLYGON", "CurvePolygon",
+                ConversionHelperUtils::getCurvePolygonText);
     }
 
     public static Geometry convertMultiPoint(Object value, Object srid) throws DataError, SQLException {
-        String wkt;
-        if (value instanceof BString) {
-            wkt = value.toString();
-        } else if (value instanceof BArray) {
-            String multiPointText = ConversionHelperUtils.getMultiPointText(((BArray) value).getValues(),
-                    ((BArray) value).size());
-            wkt = String.format("MULTIPOINT (%s)", String.join(", ", multiPointText));
-        } else {
-            throw new TypeMismatchError("LineString", value.getClass().getSimpleName(),
-                    "Array");
-        }
-
-        int sridInt = 0;
-        if (srid != null) {
-            sridInt = ((Long) srid).intValue();
-        }
-
-        return Geometry.STGeomFromText(wkt, sridInt);
+        return convertGeometry(value, srid, "MULTIPOINT", "MultiPoint", ConversionHelperUtils::getMultiPointText);
     }
 
     public static Geometry convertMultiLineString(Object value, Object srid) throws DataError, SQLException {
-        String wkt;
-        if (value instanceof BString) {
-            wkt = value.toString();
-        } else if (value instanceof BArray) {
-            String multiLineStringText = ConversionHelperUtils.getMultiLineStringText(((BArray) value).getValues(),
-                    ((BArray) value).size());
-            wkt = String.format("MULTILINESTRING (%s)", multiLineStringText);
-        } else {
-            throw new TypeMismatchError("LineString", value.getClass().getSimpleName(),
-                    "Array");
-        }
-
-        int sridInt = 0;
-        if (srid != null) {
-            sridInt = ((Long) srid).intValue();
-        }
-
-        return Geometry.STGeomFromText(wkt, sridInt);
+        return convertGeometry(value, srid, "MULTILINESTRING", "MultiLineString",
+                ConversionHelperUtils::getMultiLineStringText);
     }
 
     public static Geometry convertMultiPolygon(Object value, Object srid) throws DataError, SQLException {
-        String wkt;
-        if (value instanceof BString) {
-            wkt = value.toString();
-        } else if (value instanceof BArray) {
-            String multiPolygonTest = ConversionHelperUtils.getMultiPolygonText(((BArray) value).getValues(),
-                    ((BArray) value).size());
-            wkt = String.format("MULTIPOLYGON (%s)", multiPolygonTest);
-        } else {
-            throw new TypeMismatchError("MultiPolygon", value.getClass().getSimpleName(),
-                    "Array");
-        }
-
-        int sridInt = 0;
-        if (srid != null) {
-            sridInt = ((Long) srid).intValue();
-        }
-
-        return Geometry.STGeomFromText(wkt, sridInt);
+        return convertGeometry(value, srid, "MULTIPOLYGON", "MultiPolygon",
+                ConversionHelperUtils::getMultiPolygonText);
     }
 
     public static Geometry convertGeometryString(Object value, Object srid) throws DataError, SQLException {
+        return convertGeometry(value, srid, "GEOMETRYCOLLECTION", "GeometryCollection",
+                ConversionHelperUtils::getGeometryCollectionText);
+    }
+
+    private static Geometry convertGeometry(Object value, Object srid, String tag, String geometryName,
+                                            ConversionHelperUtils.GeometryTextBuilder builder)
+            throws DataError, SQLException {
+        int sridInt = toSrid(srid);
         String wkt;
         if (value instanceof BString) {
             wkt = value.toString();
-        } else if (value instanceof BArray) {
-            int numPoints = ((BArray) value).size();
-            Object[] elements = ((BArray) value).getValues();
-            String[] stringElements = new String[numPoints];
-
-            // Convert array of geometry instances into an array of strings
-            for (int i = 0; i < numPoints; i++) {
-                BObject element = (BObject) elements[i];
-                Object elementValue = element.get(io.ballerina.stdlib.sql.Constants.TypedValueFields.VALUE);
-
-                if (elementValue instanceof BString) {
-                    stringElements[i] = elementValue.toString();
-                    continue;
-                }
-
-                if (element.getClass().getName().contains("$" + Constants.CustomTypeNames.POINT)) {
-                    Map<String, Object> pointValue = ConversionHelperUtils.getRecordData(
-                            element.get(io.ballerina.stdlib.sql.Constants.TypedValueFields.VALUE));
-                    String pointText = ConversionHelperUtils.getPointText(pointValue);
-                    stringElements[i] = String.format("POINT (%s)", pointText);
-                    continue;
-                }
-
-                BArray elementArray = (BArray) element.get(io.ballerina.stdlib.sql.Constants.TypedValueFields.VALUE);
-                Object[] arrayValues = elementArray.getValues();
-                int arraySize = elementArray.size();
-
-                if (element.getClass().getName().endsWith("$" + Constants.CustomTypeNames.LINESTRING)) {
-                    String lineStringText = ConversionHelperUtils.getLineStringText(arrayValues, arraySize);
-                    stringElements[i] = String.format("LINESTRING (%s)", lineStringText);
-                    continue;
-                }
-
-                if (element.getClass().getName().endsWith("$" + Constants.CustomTypeNames.CIRCULARSTRING)) {
-                    String circularStringText = ConversionHelperUtils.getCircularStringText(arrayValues, arraySize);
-                    stringElements[i] = String.format("CIRCULARSTRING (%s)", circularStringText);
-                    continue;
-                }
-
-                if (element.getClass().getName().endsWith("$" + Constants.CustomTypeNames.COMPOUNDCURVE)) {
-                    String circularStringText = ConversionHelperUtils.getCompoundCurveText(arrayValues, arraySize);
-                    stringElements[i] = String.format("COMPOUNDCURVE (%s)", circularStringText);
-                    continue;
-                }
-
-                if (element.getClass().getName().endsWith("$" + Constants.CustomTypeNames.POLYGON)) {
-                    String polygonText = ConversionHelperUtils.getPolygonText(arrayValues, arraySize);
-                    stringElements[i] = String.format("POLYGON (%s)", polygonText);
-                    continue;
-                }
-
-                if (element.getClass().getName().endsWith("$" + Constants.CustomTypeNames.CURVEPOLYGON)) {
-                    String curvePolygonText = ConversionHelperUtils.getCurvePolygonText(arrayValues, arraySize);
-                    stringElements[i] = String.format("CURVEPOLYGON (%s)", curvePolygonText);
-                    continue;
-                }
-
-                if (element.getClass().getName().endsWith("$" + Constants.CustomTypeNames.MULTIPOINT)) {
-                    String multiPointText = ConversionHelperUtils.getMultiPointText(arrayValues, arraySize);
-                    stringElements[i] = String.format("MULTIPOINT (%s)", multiPointText);
-                    continue;
-                }
-
-                if (element.getClass().getName().endsWith("$" + Constants.CustomTypeNames.MULTILINESTRING)) {
-                    String multiLineStringText = ConversionHelperUtils.getMultiLineStringText(arrayValues, arraySize);
-                    stringElements[i] = String.format("MULTILINESTRING (%s)", multiLineStringText);
-                    continue;
-                }
-
-                if (element.getClass().getName().endsWith("$" + Constants.CustomTypeNames.MULTIPOLYGON)) {
-                    String multiPolygonText = ConversionHelperUtils.getMultiPolygonText(arrayValues, arraySize);
-                    stringElements[i] = String.format("MULTIPOLYGON (%s)", multiPolygonText);
-                    continue;
-                }
-
-                throw new TypeMismatchError("GeometryCollection", value.getClass().getSimpleName(),
-                        new String[]{"string", Constants.CustomTypeNames.POINT, Constants.CustomTypeNames.LINESTRING,
-                                Constants.CustomTypeNames.CIRCULARSTRING, Constants.CustomTypeNames.COMPOUNDCURVE,
-                                Constants.CustomTypeNames.POLYGON, Constants.CustomTypeNames.CURVEPOLYGON,
-                                Constants.CustomTypeNames.MULTIPOINT, Constants.CustomTypeNames.MULTILINESTRING,
-                                Constants.CustomTypeNames.MULTIPOLYGON});
-            }
-            // Combine all elements into a geometry collection
-            wkt = String.format("GEOMETRYCOLLECTION (%s)", String.join(", ", stringElements));
+        } else if (value instanceof BArray array) {
+            wkt = ConversionHelperUtils.getTaggedText(tag, array, builder);
         } else {
-            throw new TypeMismatchError("GeometryCollection", value.getClass().getSimpleName(),
-                    "Array");
+            throw new TypeMismatchError(geometryName, value.getClass().getSimpleName(), "Array");
         }
-
-        int sridInt = 0;
-        if (srid != null) {
-            sridInt = ((Long) srid).intValue();
-        }
-
         return Geometry.STGeomFromText(wkt, sridInt);
     }
 
-    public static Object convertMoney(Object value) throws DataError {
-        Object money;
-        if (value instanceof BString) {
-            money = value.toString();
-        } else if (value instanceof BDecimal) {
-            money = ((BDecimal) value).decimalValue().doubleValue();
-        } else if (value instanceof Double) {
-            money = value;
-        } else {
-            throw new TypeMismatchError("Money", value.getClass().getSimpleName(),
-                    new String[]{"string", "decimal", "double"});
+    static int toSrid(Object srid) throws DataError {
+        if (srid == null) {
+            return 0;
         }
-        return money;
+        long value = (Long) srid;
+        if (value < 0 || value > MAX_SRID) {
+            throw new DataError("The SRID " + value + " is outside the range 0 to " + MAX_SRID + ".");
+        }
+        return (int) value;
     }
 
+    public static Object convertMoney(Object value) throws DataError {
+        if (value instanceof BString) {
+            return value.toString();
+        } else if (value instanceof BDecimal) {
+            return ((BDecimal) value).decimalValue();
+        } else if (value instanceof Double) {
+            double money = (Double) value;
+            if (Double.isNaN(money) || Double.isInfinite(money)) {
+                throw new DataError("A NaN or infinite float cannot be bound as a money value.");
+            }
+            return money;
+        }
+        throw new TypeMismatchError("Money", value.getClass().getSimpleName(),
+                new String[]{"string", "decimal", "double"});
+    }
 }
