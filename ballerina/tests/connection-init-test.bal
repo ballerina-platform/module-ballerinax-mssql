@@ -96,6 +96,80 @@ function testWithOptions() returns error? {
 @test:Config {
     groups: ["connection", "connection-init"]
 }
+function testWithProperties() returns error? {
+    Client dbClient = check new (user = user, password = password, database = connectDB, port = port,
+        options = {properties: {applicationName: "properties-test"}}
+    );
+    string|sql:Error applicationName = dbClient->queryRow(`SELECT APP_NAME()`);
+    check dbClient.close();
+    test:assertEquals(applicationName, "properties-test");
+}
+
+@test:Config {
+    groups: ["connection", "connection-init"]
+}
+function testWithCaseVariantPropertyNames() {
+    Client|sql:Error dbClient = new (user = user, password = password, database = connectDB, port = port,
+        options = {properties: {applicationName: "first", ApplicationName: "second"}}
+    );
+    test:assertTrue(dbClient is sql:ApplicationError,
+        "Property names that are equal ignoring case should fail the initialisation.");
+    // U+0131 dotless i is equal to I ignoring case.
+    dbClient = new (user = user, password = password, database = connectDB, port = port,
+        options = {properties: {applicationName: "first", "applıcatıonName": "second"}}
+    );
+    test:assertTrue(dbClient is sql:ApplicationError,
+        "Property names that are equal ignoring case should fail the initialisation.");
+}
+
+@test:Config {
+    groups: ["connection", "connection-init"]
+}
+function testWithUnknownProperty() {
+    Client|sql:Error dbClient = new (user = user, password = password, database = connectDB, port = port,
+        options = {properties: {noSuchProperty: "value"}}
+    );
+    test:assertTrue(dbClient is sql:Error, "An unknown property should fail the initialisation.");
+}
+
+@test:Config {
+    groups: ["connection", "connection-init"]
+}
+function testPropertyAppliedWithoutTypedOption() {
+    Client|sql:Error dbClient = new (user = user, password = password, database = connectDB, port = port,
+        options = {properties: {encrypt: true, trustServerCertificate: false}}
+    );
+    test:assertTrue(dbClient is sql:Error, "The `encrypt` and `trustServerCertificate` properties are not applied.");
+}
+
+@test:Config {
+    groups: ["connection", "connection-init"]
+}
+function testTypedOptionPriorityOverProperties() returns error? {
+    foreach string name in ["trustServerCertificate", "TrustServerCertificate"] {
+        Client dbClient = check new (user = user, password = password, database = connectDB, port = port,
+            options = {
+                secureSocket: {encrypt: true, trustServerCertificate: true},
+                properties: {[name]: false}
+            }
+        );
+        check dbClient.close();
+    }
+}
+
+@test:Config {
+    groups: ["connection", "connection-init"]
+}
+function testInitParameterPriorityOverProperties() returns error? {
+    Client dbClient = check new (user = user, password = password, database = connectDB, port = port,
+        options = {properties: {url: "jdbc:sqlserver://localhost:1", user: "nobody", password: "none"}}
+    );
+    check dbClient.close();
+}
+
+@test:Config {
+    groups: ["connection", "connection-init"]
+}
 function testWithConnectionPool() returns error? {
     sql:ConnectionPool connectionPool = {
         maxOpenConnections: 25,

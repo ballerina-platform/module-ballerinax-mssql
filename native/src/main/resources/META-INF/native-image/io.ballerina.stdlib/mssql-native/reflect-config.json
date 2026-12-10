@@ -1,0 +1,10 @@
+[
+  {
+    "name": "com.microsoft.sqlserver.jdbc.SQLServerDataSource",
+    "allPublicMethods": true
+  },
+  {
+    "name": "com.microsoft.sqlserver.jdbc.SQLServerXADataSource",
+    "allPublicMethods": true
+  }
+]
