@@ -29,13 +29,13 @@ Follow one of the following ways to add the JAR in the file:
 
 * Download the JAR and update the path.
     ```
-    [[platform.java21.dependency]]
+    [[platform.java25.dependency]]
     path = "PATH"
     ```
 
 * Add JAR with the maven dependency params.
     ```
-    [[platform.java21.dependency]]
+    [[platform.java25.dependency]]
     groupId = "com.microsoft.sqlserver"
     artifactId = "mssql-jdbc"
     version = "12.8.1.jre11"

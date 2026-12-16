@@ -28,13 +28,13 @@ Follow one of the following ways to add the JAR in the file:
 
 * Download the JAR and update the path.
     ```
-    [[platform.java21.dependency]]
+    [[platform.java25.dependency]]
     path = "PATH"
     ```
 
 * Add JAR with the maven dependency params.
     ```
-    [[platform.java21.dependency]]
+    [[platform.java25.dependency]]
     groupId = "com.microsoft.sqlserver"
     artifactId = "mssql-jdbc"
     version = "12.8.1.jre11"
@@ -559,8 +559,8 @@ This repository only contains the source code for the package.
 
 ### Set up the prerequisites
 
-1. Download and install Java SE Development Kit (JDK) version 21 (from one of the following locations).
-   * [Oracle](https://www.oracle.com/java/technologies/javase/jdk21-archive-downloads.html)
+1. Download and install Java SE Development Kit (JDK) version 25 (from one of the following locations).
+   * [Oracle](https://www.oracle.com/java/technologies/downloads/)
    * [OpenJDK](https://adoptium.net/)
 
 2. Download and install [Docker](https://www.docker.com/get-started).
